@@ -129,7 +129,7 @@ export const onInit = (_host, extensionRegistry) => {
                     label: "Inbound Redirects",
                     icon: "icon-arrow-right",
                     group: "Skybrud",
-                    propertyEditorSchemaAlias: "Skybrud.Umbraco.Redirects"
+                    propertyEditorSchemaAlias: "Skybrud.Umbraco.Redirects.InboundRedirects"
                 },
             });
 
