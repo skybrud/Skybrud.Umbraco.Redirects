@@ -37,7 +37,7 @@ internal class TimeConverter : JsonConverter<object> {
         return reader.TokenType switch {
             JsonTokenType.Null => (object?) null,
             JsonTokenType.Number => EssentialsTime.FromUnixTimeSeconds(reader.GetInt32()),
-            JsonTokenType.String => EssentialsTime.Parse(reader.GetString()),
+            JsonTokenType.String => EssentialsTime.Parse(reader.GetString()!),
             _ => throw new Exception($"Unsupported token type: {reader.TokenType}")
         };
     }
@@ -58,12 +58,6 @@ internal class TimeConverter : JsonConverter<object> {
             case DateTimeOffset dto:
                 WriteValue(writer, ToFormat(dto, Format));
                 break;
-
-#pragma warning disable 618
-            case EssentialsDateTime edt:
-                WriteValue(writer, ToFormat(edt.DateTime, Format));
-                break;
-#pragma warning restore 618
 
             case EssentialsTime et:
                 WriteValue(writer, ToFormat(et.DateTimeOffset, Format));
