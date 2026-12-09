@@ -1,6 +1,6 @@
 # Skybrud Redirects
 
-[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/skybrud/Skybrud.Umbraco.Redirects/blob/v18/main/LICENSE.md)
+[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/skybrud/Skybrud.Umbraco.Redirects/blob/v19/main/LICENSE.md)
 [![NuGet](https://img.shields.io/nuget/v/Skybrud.Umbraco.Redirects.svg)](https://www.nuget.org/packages/Skybrud.Umbraco.Redirects)
 [![NuGet](https://img.shields.io/nuget/dt/Skybrud.Umbraco.Redirects.svg)](https://www.nuget.org/packages/Skybrud.Umbraco.Redirects)
 [![Umbraco Marketplace](https://img.shields.io/badge/umbraco-marketplace-%233544B1)](https://marketplace.umbraco.com/package/skybrud.umbraco.redirects)
@@ -13,18 +13,18 @@ URLs can be added to redirect to either a content item, media item or a custom U
 <table>
   <tr>
     <td><strong>License:</strong></td>
-    <td><a href="https://github.com/skybrud/Skybrud.Umbraco.Redirects/blob/v18/main/LICENSE.md"><strong>MIT License</strong></a></td>
+    <td><a href="https://github.com/skybrud/Skybrud.Umbraco.Redirects/blob/v19/main/LICENSE.md"><strong>MIT License</strong></a></td>
   </tr>
   <tr>
     <td><strong>Umbraco:</strong></td>
     <td>
-      Umbraco 18
+      Umbraco 19
     </td>
   </tr>
   <tr>
     <td><strong>Target Framework:</strong></td>
     <td>
-      .NET 10
+      .NET 11
     </td>
   </tr>
 </table>
@@ -42,17 +42,18 @@ URLs can be added to redirect to either a content item, media item or a custom U
 Version 18 of this package supports Umbraco version 16. The package is only available via [**NuGet**](https://www.nuget.org/packages/Skybrud.Umbraco.Redirects). To install the package, you can use either the .NET CLI:
 
 ```
-dotnet add package Skybrud.Umbraco.Redirects --version 18.0.0
+dotnet add package Skybrud.Umbraco.Redirects --version 19.0.0-alpha001
 ```
 
 or the NuGet Package Manager:
 
 ```
-Install-Package Skybrud.Umbraco.Redirects -Version 18.0.0
+Install-Package Skybrud.Umbraco.Redirects -Version 19.0.0-alpha001
 ```
 
 ### Other versions of Umbraco
 
+- [**`v18/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v18/main) Umbraco 18
 - [**`v17/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v17/main) Umbraco 17
 - [**`v16/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v16/main) Umbraco 16
 - ~~[**`v15/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v15/main) Umbraco 15~~ <sub title="Umbraco 15 has reached end-of-life"><sup>(EOL)</sup></sub>
