@@ -53,6 +53,7 @@ Install-Package Skybrud.Umbraco.Redirects -Version 17.0.5
 
 ### Other versions of Umbraco
 
+- [**`v18/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v19/main) Umbraco 19
 - [**`v18/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v18/main) Umbraco 18
 - ~~[**`v16/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v16/main) Umbraco 16~~ <sub title="Umbraco 15 has reached end-of-life"><sup>(EOL)</sup></sub>
 - ~~[**`v15/main`**](https://github.com/skybrud/Skybrud.Umbraco.Redirects/tree/v15/main) Umbraco 15~~ <sub title="Umbraco 15 has reached end-of-life"><sup>(EOL)</sup></sub>
