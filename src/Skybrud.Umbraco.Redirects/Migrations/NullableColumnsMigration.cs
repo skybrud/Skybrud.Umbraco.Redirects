@@ -21,11 +21,14 @@ internal class NullableColumnsMigration : AsyncMigrationBase {
             // Save a backup of all redirects
             RedirectsUtils.SaveBackup(_webHostEnvironment, Database);
 
+            string quotedTableName = SqlSyntax.GetQuotedTableName(RedirectDto.TableName);
+
             if (DatabaseType == DatabaseType.SQLite) {
                 const string oldTableName = $"{RedirectDto.TableName}Old";
+                string quotedOldTableName = SqlSyntax.GetQuotedTableName(oldTableName);
                 Rename.Table(RedirectDto.TableName).To(oldTableName).Do();
                 Create.Table<RedirectDto>().Do();
-                Database.Execute($"INSERT INTO [{RedirectDto.TableName}] SELECT * FROM [{oldTableName}]");
+                Database.Execute($"INSERT INTO {quotedTableName} SELECT * FROM {quotedOldTableName};");
                 Delete.Table(oldTableName).Do();
             } else {
                 Alter
@@ -37,10 +40,15 @@ internal class NullableColumnsMigration : AsyncMigrationBase {
                     .Do();
             }
 
-            Database.Execute("UPDATE [SkybrudRedirects] SET [QueryString] = null WHERE [QueryString] = '';");
-            Database.Execute("UPDATE [SkybrudRedirects] SET [DestinationQuery] = null WHERE [DestinationQuery] = '';");
-            Database.Execute("UPDATE [SkybrudRedirects] SET [DestinationFragment] = null WHERE [DestinationFragment] = '';");
-            Database.Execute("UPDATE [SkybrudRedirects] SET [DestinationCulture] = null WHERE [DestinationCulture] = '';");
+            string queryStringColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectDto.QueryString));
+            string destinationQueryColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectDto.DestinationQuery));
+            string destinationFragmentColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectDto.DestinationFragment));
+            string destinationCultureColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectDto.DestinationCulture));
+
+            Database.Execute($"UPDATE {quotedTableName} SET {queryStringColumn} = NULL WHERE {queryStringColumn} = '';");
+            Database.Execute($"UPDATE {quotedTableName} SET {destinationQueryColumn} = NULL WHERE {destinationQueryColumn} = '';");
+            Database.Execute($"UPDATE {quotedTableName} SET {destinationFragmentColumn} = NULL WHERE {destinationFragmentColumn} = '';");
+            Database.Execute($"UPDATE {quotedTableName} SET {destinationCultureColumn} = NULL WHERE {destinationCultureColumn} = '';");
 
             return Task.CompletedTask;
 

@@ -150,7 +150,8 @@ internal class RedirectsUtils {
         string path = Path.Combine(dir2, $"Redirects_Backup_{DateTime.UtcNow:yyyyMMddHHmmss}.json");
 
         // Get the DTOs for all redirects in the database
-        List<RedirectDto> dtos = database.Fetch<RedirectDto>("SELECT * FROM [SkybrudRedirects];");
+        string tableName = database.SqlContext.SqlSyntax.GetQuotedTableName(RedirectDto.TableName);
+        List<RedirectDto> dtos = database.Fetch<RedirectDto>($"SELECT * FROM {tableName};");
         if (dtos.Count == 0) return new RedirectsBackupResult(path, dtos);
 
         // Save the JSON file to the disk

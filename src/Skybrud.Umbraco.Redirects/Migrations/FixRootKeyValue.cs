@@ -21,7 +21,12 @@ internal class FixRootKeyValue : AsyncMigrationBase {
 
         if (TableExists(RedirectSchema.TableName) == false) return Task.CompletedTask;
 
-        var rows = Database.Fetch<Row>("SELECT * FROM [SkybrudRedirects] WHERE [RootId] > 0 AND [RootKey] = '00000000-0000-0000-0000-000000000000';");
+        string tableName = SqlSyntax.GetQuotedTableName(RedirectSchema.TableName);
+        string rootIdColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectSchema.RootId));
+        string rootKeyColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectSchema.RootKey));
+        string keyColumn = SqlSyntax.GetQuotedColumnName(nameof(RedirectSchema.Key));
+
+        var rows = Database.Fetch<Row>($"SELECT * FROM {tableName} WHERE {rootIdColumn} > 0 AND {rootKeyColumn} = @0;", Guid.Empty);
 
         foreach (var row in rows) {
 
@@ -35,7 +40,7 @@ internal class FixRootKeyValue : AsyncMigrationBase {
             }
 
             // Update the redirect in the database
-            Database.Execute("UPDATE [SkybrudRedirects] SET [RootKey] = @0 WHERE [Key] = @1;", content.Key, row.Key);
+            Database.Execute($"UPDATE {tableName} SET {rootKeyColumn} = @0 WHERE {keyColumn} = @1;", content.Key, row.Key);
 
         }
 
