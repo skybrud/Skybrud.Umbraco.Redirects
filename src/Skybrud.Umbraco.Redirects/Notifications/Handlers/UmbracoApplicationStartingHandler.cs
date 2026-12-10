@@ -31,12 +31,12 @@ public class UmbracoApplicationStartingHandler : INotificationAsyncHandler<Umbra
         _runtimeState = runtimeState;
     }
 
-    public Task HandleAsync(UmbracoApplicationStartingNotification notification, CancellationToken cancellationToken) {
+    public async Task HandleAsync(UmbracoApplicationStartingNotification notification, CancellationToken cancellationToken) {
 
         // We don't really want the migration to run before Umbraco is either installed or upgraded, so if the
         // runtime level is less than "Run", we don't create the migration. This is fine as Umbraco will restart
         // after a successful install/upgrade, in which case the runtime level will be "Run" for the next startup
-        if (_runtimeState.Level < RuntimeLevel.Run) return Task.CompletedTask;
+        if (_runtimeState.Level < RuntimeLevel.Run) return;
 
         var plan = new MigrationPlan(RedirectsPackage.Alias);
 
@@ -55,9 +55,7 @@ public class UmbracoApplicationStartingHandler : INotificationAsyncHandler<Umbra
 
         var upgrader = new Upgrader(plan);
 
-        upgrader.ExecuteAsync(_migrationPlanExecutor, _scopeProvider, _keyValueService);
-
-        return Task.CompletedTask;
+        await upgrader.ExecuteAsync(_migrationPlanExecutor, _scopeProvider, _keyValueService);
 
     }
 
