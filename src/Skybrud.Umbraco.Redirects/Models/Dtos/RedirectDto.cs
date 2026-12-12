@@ -135,4 +135,13 @@ public class RedirectDto {
 
     #endregion
 
+    #region Member methods
+
+    /// <summary>
+    /// Returns a shallow copy of this DTO. All properties are value types or strings, so the copy is independent.
+    /// </summary>
+    internal RedirectDto Clone() => (RedirectDto) MemberwiseClone();
+
+    #endregion
+
 }

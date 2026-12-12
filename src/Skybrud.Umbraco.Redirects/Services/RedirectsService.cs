@@ -5,7 +5,9 @@ using System.Linq;
 using System.Web;
 using Humanizer;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using NPoco;
+using Skybrud.Umbraco.Redirects.Caching;
 using Skybrud.Essentials.Collections.Enumerables.Extensions;
 using Skybrud.Essentials.Common;
 using Skybrud.Essentials.Strings.Extensions;
@@ -14,6 +16,7 @@ using Skybrud.Umbraco.Redirects.Extensions;
 using Skybrud.Umbraco.Redirects.Models;
 using Skybrud.Umbraco.Redirects.Models.Dtos;
 using Skybrud.Umbraco.Redirects.Notifications;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Routing;
@@ -35,6 +38,9 @@ public class RedirectsService : IRedirectsService {
     private readonly IDomainService _domains;
     private readonly IContentService _contentService;
     private readonly IUmbracoContextAccessor _umbracoContextAccessor;
+    private readonly RedirectsLookupCache _lookupCache;
+    private readonly DistributedCache _distributedCache;
+    private readonly ILogger<RedirectsService> _logger;
 
     #region Constructors
 
@@ -48,6 +54,9 @@ public class RedirectsService : IRedirectsService {
         _domains = dependencies.Domains;
         _contentService = dependencies.ContentService;
         _umbracoContextAccessor = dependencies.UmbracoContextAccessor;
+        _lookupCache = dependencies.LookupCache;
+        _distributedCache = dependencies.DistributedCache;
+        _logger = dependencies.Logger;
     }
 
     #endregion
@@ -63,9 +72,6 @@ public class RedirectsService : IRedirectsService {
 
         // Input validation
         ArgumentNullException.ThrowIfNull(options);
-
-        // Create a new scope
-        using IScope scope = _scopeProvider.CreateScope();
 
         // Initialize a new redirect DTO
         RedirectDto dto = new() {
@@ -106,20 +112,28 @@ public class RedirectsService : IRedirectsService {
             throw new RedirectsInvalidUrlException(redirect);
         }
 
-        // Does a matching redirect already exist?
-        if (GetRedirectByPathAndQuery(options.RootNodeKey, redirect.Path, redirect.QueryString) != null) {
+        // Does a matching redirect already exist? (checked against the database rather than the lookup cache)
+        if (GetRedirectByPathAndQuery(options.RootNodeKey, redirect.Path, redirect.QueryString, useCache: false) != null) {
             throw new RedirectAlreadyExistsException(redirect);
         }
 
-        // Insert the new DTO in the database
-        try {
-            scope.Database.Insert(redirect.Dto);
-        } catch (Exception ex) {
-            throw new RedirectsException("Unable to insert redirect into the database.", ex);
+        // Create a new scope
+        using (IScope scope = _scopeProvider.CreateScope()) {
+
+            // Insert the new DTO in the database
+            try {
+                scope.Database.Insert(redirect.Dto);
+            } catch (Exception ex) {
+                throw new RedirectsException("Unable to insert redirect into the database.", ex);
+            }
+
+            // Persist the redirect to the database
+            scope.Complete();
+
         }
 
-        // Persist the redirect to the database
-        scope.Complete();
+        // Clear the lookup cache now that the change has been committed
+        ClearLookupCache();
 
         // Get the created redirect again
         IRedirect? result = GetRedirectById(redirect.Id);
@@ -203,69 +217,8 @@ public class RedirectsService : IRedirectsService {
     /// <param name="query">The query string of the redirect.</param>
     /// <returns>An instance of <see cref="Redirect"/>, or <see langword="null"/> if not found.</returns>
     public virtual IRedirect? GetRedirectByPathAndQuery(Guid rootNodeKey, string path, string? query) {
-
-        // Some input validation
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path));
-
-        path = path.Trim().TrimEnd('/');
-        query = query.NullIfWhiteSpace();
-
-        IReadOnlyList<RedirectDto> dtos;
-
-        using (IScope scope = _scopeProvider.CreateScope()) {
-
-            // Generate the base of the SQL for the query
-            var sql = scope.SqlContext.Sql()
-                .Select<RedirectDto>()
-                .From<RedirectDto>();
-
-            // If a specific root node isn't specified, the WHERE clause can be simplified a bit. On the other
-            // hand, if a specific root node is specified, the WHERE clause should be looking for both site
-            // specific redirects and global redirects. In case there is a match for both a site specific redirect
-            // and a global redirect, the ORDER BY clause is used to ensure that we're looking at site specific
-            // redirects first, then global redirects second
-            if (rootNodeKey == Guid.Empty) {
-                if (query is null) {
-                    sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == null || x.ForwardQueryString));
-                } else {
-                    sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == query || x.ForwardQueryString));
-                }
-            } else {
-                if (query is null) {
-                    sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == null || x.ForwardQueryString))
-                        .OrderByDescending<RedirectDto>(x => x.RootKey);
-                } else {
-                    sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == query || x.ForwardQueryString))
-                        .OrderByDescending<RedirectDto>(x => x.RootKey);
-                }
-            }
-
-            // Make the call to the database
-            dtos = scope.Database.Fetch<RedirectDto>(sql);
-
-            // Finish the scope
-            scope.Complete();
-
-        }
-
-        // Return null if we haven't found any redirects at this point
-        if (dtos.Count == 0) return null;
-
-        // To support query string forwarding, we should only return a redirect that match either of the two criteria listed below:
-        // - query string forwarding isn't enabled and the query string is an exact match
-        // - query string forwarding is enabled and the query string is part of the query string of the inbound URI
-        string query1 = query is null ? string.Empty : $"&{query}&";
-        RedirectDto? dto = dtos.FirstOrDefault(x => (!x.ForwardQueryString && query.InvariantEquals(x.QueryString)) || (x.QueryString is null || x.QueryString.Length == 0 || query1.InvariantContains($"&{x.QueryString}&") && x.ForwardQueryString));
-
-        // Wrap the DTO
-        return dto == null ? null : new Redirect(dto);
-
+        return GetRedirectByPathAndQuery(rootNodeKey, path, query, useCache: true);
     }
-
 
     /// <summary>
     /// Returns a list of redirects matching the specified <paramref name="path"/> and <paramref name="query"/>, or <see langword="null"/> if not found.
@@ -282,61 +235,131 @@ public class RedirectsService : IRedirectsService {
         path = path.Trim().TrimEnd('/');
         query = query.NullIfWhiteSpace();
 
-        IReadOnlyList<RedirectDto> dtos;
+        IReadOnlyList<RedirectDto> dtos = GetCandidateDtos(rootNodeKey, path, query, useCache: true);
 
-        using (IScope scope = _scopeProvider.CreateScope()) {
-
-            // Generate the base of the SQL for the query
-            var sql = scope.SqlContext.Sql()
-                .Select<RedirectDto>()
-                .From<RedirectDto>();
-
-            // If a specific root node isn't specified, the WHERE clause can be simplified a bit. On the other
-            // hand, if a specific root node is specified, the WHERE clause should be looking for both site
-            // specific redirects and global redirects. In case there is a match for both a site specific redirect
-            // and a global redirect, the ORDER BY clause is used to ensure that we're looking at site specific
-            // redirects first, then global redirects second
-            if (rootNodeKey == Guid.Empty) {
-                if (query is null) {
-                    sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == null || x.ForwardQueryString));
-                } else {
-                    sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == query || x.ForwardQueryString));
-                }
-            } else {
-                if (query is null) {
-                    sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == null || x.ForwardQueryString))
-                        .OrderByDescending<RedirectDto>(x => x.RootKey);
-                } else {
-                    sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == query || x.ForwardQueryString))
-                        .OrderByDescending<RedirectDto>(x => x.RootKey);
-                }
-            }
-
-            // Make the call to the database
-            dtos = scope.Database.Fetch<RedirectDto>(sql);
-
-            // Finish the scope
-            scope.Complete();
-
-        }
-
-        // Return null if we haven't found any redirects at this point
+        // Return an empty list if we haven't found any redirects at this point
         if (dtos.Count == 0) return [];
-
-        // To support query string forwarding, we should only return a redirect that match either of the two criteria listed below:
-        // - query string forwarding isn't enabled and the query string is an exact match
-        // - query string forwarding is enabled and the query string is part of the query string of the inbound URI
-        string query1 = query is null ? string.Empty : $"&{query}&";
 
         // Filter and wrap the DTOs
         return dtos
-            .Where(x => (!x.ForwardQueryString && query.InvariantEquals(x.QueryString)) || (x.QueryString is null || x.QueryString.Length == 0 || query1.InvariantContains($"&{x.QueryString}&") && x.ForwardQueryString))
+            .Where(x => MatchesQueryString(x, query))
             .Select(x => new Redirect(x))
             .ToList();
+
+    }
+
+    private IRedirect? GetRedirectByPathAndQuery(Guid rootNodeKey, string path, string? query, bool useCache) {
+
+        // Some input validation
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path));
+
+        path = path.Trim().TrimEnd('/');
+        query = query.NullIfWhiteSpace();
+
+        IReadOnlyList<RedirectDto> dtos = GetCandidateDtos(rootNodeKey, path, query, useCache);
+
+        // Return null if we haven't found any redirects at this point
+        if (dtos.Count == 0) return null;
+
+        // Find the first redirect matching the query string
+        RedirectDto? dto = dtos.FirstOrDefault(x => MatchesQueryString(x, query));
+
+        // Wrap the DTO
+        return dto == null ? null : new Redirect(dto);
+
+    }
+
+    /// <summary>
+    /// To support query string forwarding, we should only return a redirect that match either of the two criteria listed below:
+    /// - query string forwarding isn't enabled and the query string is an exact match
+    /// - query string forwarding is enabled and the query string is part of the query string of the inbound URI
+    /// </summary>
+    private static bool MatchesQueryString(RedirectDto x, string? query) {
+        string query1 = query is null ? string.Empty : $"&{query}&";
+        return (!x.ForwardQueryString && query.InvariantEquals(x.QueryString)) || (x.QueryString is null || x.QueryString.Length == 0 || query1.InvariantContains($"&{x.QueryString}&") && x.ForwardQueryString);
+    }
+
+    /// <summary>
+    /// Returns the redirects matching <paramref name="rootNodeKey"/>, <paramref name="path"/> and
+    /// <paramref name="query"/>, with site specific redirects before global redirects. The query string is
+    /// matched further by <see cref="MatchesQueryString"/>.
+    /// </summary>
+    private IReadOnlyList<RedirectDto> GetCandidateDtos(Guid rootNodeKey, string path, string? query, bool useCache) {
+
+        if (useCache && _lookupCache.IsEnabled) {
+
+            // Same filter as the SQL below, evaluated against the in-memory cache. Path and query string comparisons
+            // are case-insensitive like the default SQL Server collation
+            IEnumerable<RedirectDto> matches = _lookupCache.GetByPath(path)
+                .Where(x => x.RootKey == Guid.Empty || (rootNodeKey != Guid.Empty && x.RootKey == rootNodeKey))
+                .Where(x => query is null
+                    ? x.QueryString is null || x.ForwardQueryString
+                    : string.Equals(x.QueryString, query, StringComparison.OrdinalIgnoreCase) || x.ForwardQueryString);
+
+            // Site specific redirects first, then global redirects (equivalent of "ORDER BY RootKey DESC")
+            if (rootNodeKey != Guid.Empty) matches = matches.OrderBy(x => x.RootKey == Guid.Empty ? 1 : 0);
+
+            // Return copies, so callers modifying a returned redirect don't modify the cache
+            return matches.Select(x => x.Clone()).ToList();
+
+        }
+
+        using IScope scope = _scopeProvider.CreateScope();
+
+        // Generate the base of the SQL for the query
+        var sql = scope.SqlContext.Sql()
+            .Select<RedirectDto>()
+            .From<RedirectDto>();
+
+        // If a specific root node isn't specified, the WHERE clause can be simplified a bit. On the other
+        // hand, if a specific root node is specified, the WHERE clause should be looking for both site
+        // specific redirects and global redirects. In case there is a match for both a site specific redirect
+        // and a global redirect, the ORDER BY clause is used to ensure that we're looking at site specific
+        // redirects first, then global redirects second
+        if (rootNodeKey == Guid.Empty) {
+            if (query is null) {
+                sql = sql
+                    .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == null || x.ForwardQueryString));
+            } else {
+                sql = sql
+                    .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == query || x.ForwardQueryString));
+            }
+        } else {
+            if (query is null) {
+                sql = sql
+                    .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == null || x.ForwardQueryString))
+                    .OrderByDescending<RedirectDto>(x => x.RootKey);
+            } else {
+                sql = sql
+                    .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == query || x.ForwardQueryString))
+                    .OrderByDescending<RedirectDto>(x => x.RootKey);
+            }
+        }
+
+        // Make the call to the database
+        List<RedirectDto> dtos = scope.Database.Fetch<RedirectDto>(sql);
+
+        // Finish the scope
+        scope.Complete();
+
+        return dtos;
+
+    }
+
+    /// <summary>
+    /// Clears the in-memory lookup cache on all servers (via Umbraco's distributed cache).
+    /// </summary>
+    protected virtual void ClearLookupCache() {
+
+        // Clear the local cache right away, so the current server never serves a stale redirect
+        _lookupCache.Clear();
+
+        // Notify the other servers in a load balanced setup (and the local server, which is harmless)
+        try {
+            _distributedCache.RefreshAll(RedirectsCacheRefresher.UniqueId);
+        } catch (Exception ex) {
+            _logger.LogError(ex, "Failed notifying other servers to clear the redirects lookup cache.");
+        }
 
     }
 
@@ -676,8 +699,8 @@ public class RedirectsService : IRedirectsService {
         // This implementation only supports the "Redirect class"
         if (redirect is not Redirect r) throw new ArgumentException($"Redirect type is not supported: {redirect.GetType()}", nameof(redirect));
 
-        // Check whether another redirect matches the new URL and query string
-        IRedirect? existing = GetRedirectByPathAndQuery(redirect.RootKey, redirect.Path, redirect.QueryString);
+        // Check whether another redirect matches the new URL and query string (checked against the database rather than the lookup cache)
+        IRedirect? existing = GetRedirectByPathAndQuery(redirect.RootKey, redirect.Path, redirect.QueryString, useCache: false);
         if (existing != null && existing.Id != redirect.Id) {
             throw new RedirectAlreadyExistsException(redirect);
         }
@@ -686,17 +709,22 @@ public class RedirectsService : IRedirectsService {
         redirect.UpdateDate = DateTime.UtcNow;
 
         // Create a new scope
-        using IScope scope = _scopeProvider.CreateScope();
+        using (IScope scope = _scopeProvider.CreateScope()) {
 
-        // Update the redirect in the database
-        try {
-            scope.Database.Update(r.Dto);
-        } catch (Exception ex) {
-            throw new RedirectsException($"Failed updating redirect with key '{redirect.Key}'.", ex);
+            // Update the redirect in the database
+            try {
+                scope.Database.Update(r.Dto);
+            } catch (Exception ex) {
+                throw new RedirectsException($"Failed updating redirect with key '{redirect.Key}'.", ex);
+            }
+
+            // Complete the scope
+            scope.Complete();
+
         }
 
-        // Complete the scope
-        scope.Complete();
+        // Clear the lookup cache now that the change has been committed
+        ClearLookupCache();
 
         // Broadcast the notification that a redirect was saved
         _eventAggregator.Publish(new RedirectSavedNotification(redirect));
@@ -719,17 +747,22 @@ public class RedirectsService : IRedirectsService {
         if (redirect is not Redirect r) throw new ArgumentException($"Redirect type is not supported: {redirect.GetType()}", nameof(redirect));
 
         // Create a new scope
-        using IScope scope = _scopeProvider.CreateScope();
+        using (IScope scope = _scopeProvider.CreateScope()) {
 
-        // Remove the redirect from the database
-        try {
-            scope.Database.Delete(r.Dto);
-        } catch (Exception ex) {
-            throw new RedirectsException($"Failed deleting redirect with key '{redirect.Key}.", ex);
+            // Remove the redirect from the database
+            try {
+                scope.Database.Delete(r.Dto);
+            } catch (Exception ex) {
+                throw new RedirectsException($"Failed deleting redirect with key '{redirect.Key}.", ex);
+            }
+
+            // Complete the scope
+            scope.Complete();
+
         }
 
-        // Complete the scope
-        scope.Complete();
+        // Clear the lookup cache now that the change has been committed
+        ClearLookupCache();
 
         // Broadcast the notification that a redirect was deleted
         _eventAggregator.Publish(new RedirectDeletedNotification(redirect));
