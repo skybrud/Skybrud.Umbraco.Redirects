@@ -23,4 +23,9 @@ public class RedirectsSettings {
     /// </summary>
     public RedirectsWorkspaceViewSettings WorkspaceViews { get; } = new();
 
+    /// <summary>
+    /// Gets the settings for the in-memory lookup cache.
+    /// </summary>
+    public RedirectsCacheSettings Cache { get; } = new();
+
 }

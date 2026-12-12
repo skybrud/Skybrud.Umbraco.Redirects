@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Skybrud.Umbraco.Redirects.Api;
+using Skybrud.Umbraco.Redirects.Caching;
 using Skybrud.Umbraco.Redirects.Factories;
 using Skybrud.Umbraco.Redirects.Factories.References;
 using Skybrud.Umbraco.Redirects.Helpers;
@@ -27,6 +28,10 @@ public class RedirectsComposer : IComposer {
         builder.Services.AddOptions<RedirectsSettings>()
             .Bind(builder.Config.GetSection("Skybrud:Redirects"), o => o.BindNonPublicProperties = true)
             .ValidateDataAnnotations();
+
+        // In-memory lookup cache, cleared on all servers through Umbraco's distributed cache
+        builder.Services.AddSingleton<RedirectsLookupCache>();
+        builder.CacheRefreshers().Add<RedirectsCacheRefresher>();
 
         builder.Services.AddSingleton<RedirectsServiceDependencies>();
         builder.Services.AddSingleton<RedirectsBackOfficeHelperDependencies>();
