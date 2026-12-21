@@ -8,7 +8,7 @@ namespace Skybrud.Umbraco.Redirects.Models.Api;
 /// <summary>
 /// Class with pagination information about a collection of redirect items.
 /// </summary>
-public class RedirectListPagination {
+public class ApiRedirectListPagination {
 
     #region Properties
 
@@ -66,7 +66,7 @@ public class RedirectListPagination {
     /// <param name="offset">The offset.</param>
     /// <param name="page">The page returned.</param>
     /// <param name="pages">The total amount of pages.</param>
-    public RedirectListPagination(int total, int limit, int offset, int page, int pages) {
+    public ApiRedirectListPagination(int total, int limit, int offset, int page, int pages) {
         Total = total;
         Limit = limit;
         Offset = offset;
@@ -84,7 +84,7 @@ public class RedirectListPagination {
     /// Initializes a new instance based on the specified parameters.
     /// </summary>
     /// <param name="source">The source this instance should be based on.</param>
-    public RedirectListPagination(RedirectsSearchResultPagination source) {
+    public ApiRedirectListPagination(RedirectsSearchResultPagination source) {
         Total = source.Total;
         Limit = source.Limit;
         Offset = source.Offset;

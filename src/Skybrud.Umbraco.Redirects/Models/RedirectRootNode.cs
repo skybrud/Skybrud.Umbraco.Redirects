@@ -13,6 +13,8 @@ namespace Skybrud.Umbraco.Redirects.Models;
 /// </summary>
 public class RedirectRootNode {
 
+    #region Properties
+
     /// <summary>
     /// Gets the ID of the root node.
     /// </summary>
@@ -42,13 +44,22 @@ public class RedirectRootNode {
     public string Icon { get; }
 
     /// <summary>
-    /// Gets the domains asscoiated with the root node.
+    /// Gets the domains associated with the root node.
     /// </summary>
     [JsonProperty("domains")]
     [JsonPropertyName("domains")]
-    public string[] Domains { get; }
+    public IReadOnlyList<string> Domains { get; }
 
-    private RedirectRootNode(IContent content, IEnumerable<RedirectDomain>? domains) {
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance based on the specified <paramref name="content"/> and <paramref name="domains"/>.
+    /// </summary>
+    /// <param name="content">An instance of <see cref="IContent"/> representing the root node.</param>
+    /// <param name="domains">A list of domains associated with the root node.</param>
+    public RedirectRootNode(IContent content, IEnumerable<RedirectDomain>? domains) {
         Id = content.Id;
         Key = content.Key;
         Name = content.Name!;
@@ -57,14 +68,49 @@ public class RedirectRootNode {
     }
 
     /// <summary>
-    /// Initiaizes a new instance based on the specified <paramref name="content"/> item.
+    /// Initializes a new instance based on the specified <paramref name="content"/> and <paramref name="domains"/>.
+    /// </summary>
+    /// <param name="content">An instance of <see cref="IContent"/> representing the root node.</param>
+    /// <param name="domains">A list of domains associated with the root node.</param>
+    public RedirectRootNode(IContent content, IEnumerable<string>? domains) {
+        Id = content.Id;
+        Key = content.Key;
+        Name = content.Name!;
+        Icon = content.ContentType.Icon!;
+        Domains = domains?.ToArray() ?? [];
+    }
+
+    /// <summary>
+    /// Initializes a new instance based on the specified parameters.
+    /// </summary>
+    /// <param name="id">The ID of the root node.</param>
+    /// <param name="key">The GUID key of the root node.</param>
+    /// <param name="name">The name of the root node.</param>
+    /// <param name="icon">The icon of the root node.</param>
+    /// <param name="domains">A list of domains associated with the root node.</param>
+    public RedirectRootNode(int id, Guid key, string name, string icon, IEnumerable<RedirectDomain>? domains) {
+        Id = id;
+        Key = key;
+        Name = name;
+        Icon = icon;
+        Domains = domains?.Select(x => x.Name).ToArray() ?? [];
+    }
+
+    #endregion
+
+    #region Static methods
+
+    /// <summary>
+    /// Initializes a new instance based on the specified <paramref name="content"/> item.
     /// </summary>
     /// <param name="content">The content item representing the root node.</param>
-    /// <param name="domains">The domains asscoiated with the root node.</param>
+    /// <param name="domains">The domains associated with the root node.</param>
     /// <returns>An instance of <see cref="RedirectRootNode"/>.</returns>
     [return: NotNullIfNotNull(nameof(content))]
     public static RedirectRootNode? GetFromContent(IContent? content, IEnumerable<RedirectDomain>? domains) {
         return content == null ? null : new RedirectRootNode(content, domains);
     }
+
+    #endregion
 
 }

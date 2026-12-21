@@ -7,7 +7,7 @@ using Skybrud.Umbraco.Redirects.Text.Json;
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 
 namespace Skybrud.Umbraco.Redirects.Models.Api;
-public class RedirectItem {
+public class ApiRedirect {
 
     private readonly IRedirect _redirect;
 
@@ -21,7 +21,7 @@ public class RedirectItem {
 
     [JsonProperty("rootNode")]
     [JsonPropertyName("rootNode")]
-    public RedirectsRootNodeModel? RootNode { get; }
+    public ApiRootNode? RootNode { get; }
 
     [JsonProperty("path")]
     [JsonPropertyName("path")]
@@ -41,7 +41,7 @@ public class RedirectItem {
 
     [JsonProperty("destination")]
     [JsonPropertyName("destination")]
-    public RedirectDestinationModel Destination { get; }
+    public ApiRedirectDestination Destination { get; }
 
     [JsonProperty("createDate")]
     [JsonPropertyName("createDate")]
@@ -70,7 +70,7 @@ public class RedirectItem {
     [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UrlWarning { get; set; }
 
-    public RedirectItem(IRedirect redirect, RedirectsRootNodeModel? rootNode, RedirectDestinationModel destination) {
+    public ApiRedirect(IRedirect redirect, ApiRootNode? rootNode, ApiRedirectDestination destination) {
         _redirect = redirect;
         RootNode = rootNode;
         FullUrl = Url = redirect.Url;

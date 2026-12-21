@@ -5,15 +5,15 @@ namespace Skybrud.Umbraco.Redirects.Models.Api;
 
 #pragma warning disable CS1591
 
-public class RedirectSearchResultModel {
+public class ApiSearchResult {
 
     [JsonPropertyName("pagination")]
-    public RedirectListPagination Pagination { get; }
+    public ApiRedirectListPagination Pagination { get; }
 
     [JsonPropertyName("items")]
-    public IEnumerable<RedirectItem> Items { get; }
+    public IEnumerable<ApiRedirect> Items { get; }
 
-    public RedirectSearchResultModel(RedirectListPagination pagination, IEnumerable<RedirectItem> items) {
+    public ApiSearchResult(ApiRedirectListPagination pagination, IEnumerable<ApiRedirect> items) {
         Pagination = pagination;
         Items = items;
     }

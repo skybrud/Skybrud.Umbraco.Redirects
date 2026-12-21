@@ -5,15 +5,15 @@ using System.Text.Json.Serialization;
 
 namespace Skybrud.Umbraco.Redirects.Models.Api;
 
-public class RedirectListModel {
+public class ApiRedirectList {
 
     [JsonPropertyName("total")]
     public int Total { get; }
 
     [JsonPropertyName("items")]
-    public IEnumerable<RedirectItem> Items { get; }
+    public IEnumerable<ApiRedirect> Items { get; }
 
-    public RedirectListModel(int total, IEnumerable<RedirectItem> items) {
+    public ApiRedirectList(int total, IEnumerable<ApiRedirect> items) {
         Total = total;
         Items = items;
     }

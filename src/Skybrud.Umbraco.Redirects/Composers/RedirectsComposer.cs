@@ -33,7 +33,10 @@ public class RedirectsComposer : IComposer {
 
         builder.Services.AddSingleton<IRedirectsService, RedirectsService>();
         builder.Services.AddSingleton<RedirectsBackOfficeHelper>();
+
         builder.Services.AddSingleton<RedirectsModelFactory>();
+        builder.Services.AddSingleton<RedirectsApiModelFactory>();
+        builder.Services.AddSingleton<RedirectsApiModelFactoryDependencies>();
 
         builder.AddNotificationAsyncHandler<UmbracoApplicationStartingNotification, UmbracoApplicationStartingHandler>();
 

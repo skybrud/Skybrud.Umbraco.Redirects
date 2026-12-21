@@ -5,7 +5,7 @@ namespace Skybrud.Umbraco.Redirects.Models.Api;
 /// <summary>
 /// Represents the server variables returned by the API.
 /// </summary>
-public class RedirectsServerVariablesModel {
+public class ApiServerVariables {
 
     /// <summary>
     /// Gets or sets the version of the Redirects package

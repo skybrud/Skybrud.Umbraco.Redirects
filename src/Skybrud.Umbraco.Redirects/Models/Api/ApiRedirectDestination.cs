@@ -7,7 +7,7 @@ using Umbraco.Cms.Core.Models;
 
 namespace Skybrud.Umbraco.Redirects.Models.Api;
 
-public class RedirectDestinationModel {
+public class ApiRedirectDestination {
 
     private readonly IRedirectDestination _destination;
 
@@ -82,9 +82,9 @@ public class RedirectDestinationModel {
     [JsonPropertyName("cultureName")]
     public string? CultureName { get; set; }
 
-    public RedirectDestinationModel(IRedirect redirect) : this(redirect.Destination) { }
+    public ApiRedirectDestination(IRedirect redirect) : this(redirect.Destination) { }
 
-    public RedirectDestinationModel(IRedirectDestination destination) {
+    public ApiRedirectDestination(IRedirectDestination destination) {
 
         _destination = destination;
 
@@ -113,7 +113,7 @@ public class RedirectDestinationModel {
 
     }
 
-    public RedirectDestinationModel(IRedirect redirect, IContent? content) {
+    public ApiRedirectDestination(IRedirect redirect, IContent? content) {
         _destination = redirect.Destination;
         Name = content?.Name ?? redirect.Destination.Name;
         Url = _destination.Url;
@@ -124,7 +124,7 @@ public class RedirectDestinationModel {
         BackOfficeUrl = $"/umbraco/section/content/workspace/document/edit/{redirect.Destination.Key}";
     }
 
-    public RedirectDestinationModel(IRedirect redirect, IMedia? media) {
+    public ApiRedirectDestination(IRedirect redirect, IMedia? media) {
         _destination = redirect.Destination;
         Name = media?.Name ?? redirect.Destination.Name;
         Url = _destination.Url;
