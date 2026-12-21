@@ -172,7 +172,6 @@ export class AddRedirectModelElement extends UmbModalBaseElement {
         this.redirect.destination = dest;
 
         if (!dest || !Array.isArray(dest.cultures)) {
-            this.redirect.destination = null;
             this.cultures = [];
             self.requestUpdate();
             return;

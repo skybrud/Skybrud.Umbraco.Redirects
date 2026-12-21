@@ -4,6 +4,7 @@ import "@umbraco-cms/backoffice/components";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { UMB_LINK_PICKER_MODAL } from "@umbraco-cms/backoffice/multi-url-picker";
+import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 
 import { RedirectsService } from "@skybrud-redirects/service";
 
@@ -252,9 +253,8 @@ export class RedirectsDestinationElement extends UmbElementMixin(LitElement) {
                             alert("No link URL");
                             return;
                         }
-                        self.value = updateItem(fromContent(value.link, res.data));
-                        self.dispatchEvent(new CustomEvent("change", { detail: { value: self.value }, bubbles: false, composed: false }));
-                        self.requestUpdate();
+                        self.value = fromContent(value.link, res.data);
+                        self.dispatchEvent(new UmbChangeEvent());
                     });
                     break;
 
@@ -263,10 +263,9 @@ export class RedirectsDestinationElement extends UmbElementMixin(LitElement) {
                         alert("No link URL");
                         return;
                     }
-                    RedirectsService.getMedia(value.link.unique).then(function (res) {
-                        self.value = updateItem(fromMedia(value.link, res.data));
-                        self.dispatchEvent(new CustomEvent("change", { detail: { value: self.value }, bubbles: false, composed: false }));
-                        self.requestUpdate();
+                    RedirectsService.getMedia(value.link.unique).then(async function (res) {
+                        self.value = fromMedia(value.link, res.data);
+                        self.dispatchEvent(new UmbChangeEvent());
                     });
                     break;
 
@@ -275,9 +274,8 @@ export class RedirectsDestinationElement extends UmbElementMixin(LitElement) {
                         alert("No link URL");
                         return;
                     }
-                    self.value = updateItem(fromExternal(value.link));
-                    self.dispatchEvent(new CustomEvent("change", { detail: { value: self.value }, bubbles: false, composed: false }));
-                    self.requestUpdate();
+                    self.value = fromExternal(value.link);
+                    self.dispatchEvent(new UmbChangeEvent());
                     break;
 
             }
