@@ -2,46 +2,27 @@
 
 const baseUrl = "/umbraco/management/api/v1/skybrud/redirects";
 
-function hi(url, config) {
-
-    // TODO: simplify this code to use async/await instead of promises
+async function hi(url, config) {
 
     if (!config) config = {};
     if (!config.method) config.method = "GET";
     if (!config.headers) config.headers = {};
 
-    return new Promise((resolve, reject) => {
+    const token = await RedirectsAuth.TOKEN();
 
-        RedirectsAuth.TOKEN().then(function (token) {
+    config.headers.Authorization = "Bearer " + token;
 
-            config.headers.Authorization = "Bearer " + token;
+    const res = await fetch(url, config);
 
-            //console.log(config.method + " " + url);
+    const contentType = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
 
-            const response = fetch(url, config);
+    if (contentType === "application/json" || contentType.endsWith("+json")) {
+        res.data = await res.json();
+    }
 
-            response.then(function (res) {
+    if (res.status >= 400) throw res;
 
-                res.json().then(function (json) {
-                    res.data = json;
-                    if (res.status < 400) {
-                        resolve(res);
-                    } else {
-                        reject(res);
-                    }
-                });
-
-            }, function (res) {
-
-                // sending the request failed (before actually calling the URL)
-
-                console.log("failed", arguments);
-
-            });
-
-        });
-
-    });
+    return res;
 
 }
 
