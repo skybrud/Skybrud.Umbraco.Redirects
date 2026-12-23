@@ -210,6 +210,9 @@ public class RedirectsService : IRedirectsService {
         path = path.Trim().TrimEnd('/');
         query = query.NullIfWhiteSpace();
 
+        string lowerPath = path.ToLowerInvariant();
+        string? lowerQuery = query?.ToLowerInvariant();
+
         IReadOnlyList<RedirectDto> dtos;
 
         using (IScope scope = _scopeProvider.CreateScope()) {
@@ -225,21 +228,21 @@ public class RedirectsService : IRedirectsService {
             // and a global redirect, the ORDER BY clause is used to ensure that we're looking at site specific
             // redirects first, then global redirects second
             if (rootNodeKey == Guid.Empty) {
-                if (query is null) {
+                if (lowerQuery is null) {
                     sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == null || x.ForwardQueryString));
+                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path.ToLower() == lowerPath && (x.QueryString == null || x.ForwardQueryString));
                 } else {
                     sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == query || x.ForwardQueryString));
+                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path.ToLower() == lowerPath && (x.QueryString!.ToLower() == lowerQuery || x.ForwardQueryString));
                 }
             } else {
-                if (query is null) {
+                if (lowerQuery is null) {
                     sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == null || x.ForwardQueryString))
+                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path.ToLower() == lowerPath && (x.QueryString == null || x.ForwardQueryString))
                         .OrderByDescending<RedirectDto>(x => x.RootKey);
                 } else {
                     sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == query || x.ForwardQueryString))
+                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path.ToLower() == lowerPath && (x.QueryString!.ToLower() == lowerQuery || x.ForwardQueryString))
                         .OrderByDescending<RedirectDto>(x => x.RootKey);
                 }
             }
@@ -282,6 +285,9 @@ public class RedirectsService : IRedirectsService {
         path = path.Trim().TrimEnd('/');
         query = query.NullIfWhiteSpace();
 
+        string lowerPath = path.ToLowerInvariant();
+        string? lowerQuery = query?.ToLowerInvariant();
+
         IReadOnlyList<RedirectDto> dtos;
 
         using (IScope scope = _scopeProvider.CreateScope()) {
@@ -297,21 +303,21 @@ public class RedirectsService : IRedirectsService {
             // and a global redirect, the ORDER BY clause is used to ensure that we're looking at site specific
             // redirects first, then global redirects second
             if (rootNodeKey == Guid.Empty) {
-                if (query is null) {
+                if (lowerQuery is null) {
                     sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == null || x.ForwardQueryString));
+                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path.ToLower() == lowerPath && (x.QueryString == null || x.ForwardQueryString));
                 } else {
                     sql = sql
-                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path == path && (x.QueryString == query || x.ForwardQueryString));
+                        .Where<RedirectDto>(x => x.RootKey == Guid.Empty && x.Path.ToLower() == lowerPath && (x.QueryString!.ToLower() == lowerQuery || x.ForwardQueryString));
                 }
             } else {
-                if (query is null) {
+                if (lowerQuery is null) {
                     sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == null || x.ForwardQueryString))
+                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path.ToLower() == lowerPath && (x.QueryString == null || x.ForwardQueryString))
                         .OrderByDescending<RedirectDto>(x => x.RootKey);
                 } else {
                     sql = sql
-                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path == path && (x.QueryString == query || x.ForwardQueryString))
+                        .Where<RedirectDto>(x => (x.RootKey == rootNodeKey || x.RootKey == Guid.Empty) && x.Path.ToLower() == lowerPath && (x.QueryString!.ToLower() == lowerQuery || x.ForwardQueryString))
                         .OrderByDescending<RedirectDto>(x => x.RootKey);
                 }
             }
@@ -496,22 +502,23 @@ public class RedirectsService : IRedirectsService {
         // Search by the text
         if (string.IsNullOrWhiteSpace(options.Text) == false) {
 
-            string[] parts = options.Text.Split('?');
+            string lowerText = options.Text.ToLowerInvariant();
+            string[] parts = lowerText.Split('?');
 
             if (parts.Length == 1) {
                 if (int.TryParse(options.Text, out int redirectId)) {
-                    sql = sql.Where<RedirectDto>(x => x.Id == redirectId || x.Path.Contains(options.Text) || x.QueryString!.Contains(options.Text));
+                    sql = sql.Where<RedirectDto>(x => x.Id == redirectId || x.Path.ToLower().Contains(lowerText) || x.QueryString!.ToLower().Contains(lowerText));
                 } else if (Guid.TryParse(options.Text, out Guid redirectKey)) {
-                    sql = sql.Where<RedirectDto>(x => x.Key == redirectKey || x.Path.Contains(options.Text) || x.QueryString!.Contains(options.Text));
+                    sql = sql.Where<RedirectDto>(x => x.Key == redirectKey || x.Path.ToLower().Contains(lowerText) || x.QueryString!.ToLower().Contains(lowerText));
                 } else {
-                    string[] words = options.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    string[] words = lowerText.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     foreach (string word in words) {
                         string value = word;
                         sql = sql.Where<RedirectDto>(x =>
-                            x.Path.Contains(value) ||
-                            x.QueryString!.Contains(value) ||
-                            x.DestinationName!.Contains(value) ||
-                            x.DestinationUrl!.Contains(value)
+                            x.Path.ToLower().Contains(value) ||
+                            x.QueryString!.ToLower().Contains(value) ||
+                            x.DestinationName!.ToLower().Contains(value) ||
+                            x.DestinationUrl!.ToLower().Contains(value)
                         );
                     }
                 }
@@ -519,9 +526,9 @@ public class RedirectsService : IRedirectsService {
                 string url = parts[0];
                 string query = parts[1];
                 sql = sql.Where<RedirectDto>(x => (
-                    x.Path.Contains(options.Text)
+                    x.Path.ToLower().Contains(lowerText)
                     ||
-                    (x.Path.Contains(url) && x.QueryString!.Contains(query))
+                    (x.Path.ToLower().Contains(url) && x.QueryString!.ToLower().Contains(query))
                 ));
             }
         }

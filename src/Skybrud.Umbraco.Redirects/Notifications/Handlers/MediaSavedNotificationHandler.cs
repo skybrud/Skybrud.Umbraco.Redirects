@@ -23,7 +23,6 @@ public class MediaSavedNotificationHandler : INotificationHandler<MediaSavedNoti
 
             var sql = scope.SqlContext
                 .Sql()
-                .Update<RedirectDto>()
                 .Update<RedirectDto>(x => x.Set(y => y.DestinationName, media.Name))
                 .Where<RedirectDto>(x => x.Key == media.Key);
 
